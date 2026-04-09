@@ -1,0 +1,30 @@
+import { DocOrientService } from "../src";
+// import { DocOrientService } from "ppu-doc-correction";
+
+const service = new DocOrientService({
+  debugging: {
+    debug: true,
+    verbose: true,
+  },
+});
+
+const IMAGES =  [
+  "/../assets/rotated-doc-1.png",
+  "/../assets/rotated-doc-2.jpg"
+]
+
+for (const imagePath of IMAGES) {
+  const fileBuffer = await Bun.file(import.meta.dir + imagePath).arrayBuffer();
+
+  const startTime = Date.now();
+  const result = await service.run(fileBuffer);
+  const speed = Date.now() - startTime;
+
+  console.log(`Detected orientation: ${result.orientation} degrees`);
+  console.log(`Scores: ${JSON.stringify(result.scores)}`);
+  console.log(`Output size: ${result.correctedImage.byteLength} bytes`);
+  console.log(`Operation completed in ${speed} ms`);
+
+  await service.destroy();
+
+}

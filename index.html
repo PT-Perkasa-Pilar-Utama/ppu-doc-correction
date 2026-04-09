@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Interactive demo of ppu-doc-correction -- document orientation, text unwarping, and text line orientation correction in the browser." />
+  <title>ppu-doc-correction -- Interactive Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary: #0a0a0f;
+      --bg-secondary: #12121a;
+      --bg-card: #1a1a26;
+      --bg-card-hover: #22222e;
+      --border: #2a2a3a;
+      --border-active: #6366f1;
+      --text-primary: #e8e8f0;
+      --text-secondary: #9898b0;
+      --text-muted: #68688a;
+      --accent: #6366f1;
+      --accent-glow: rgba(99, 102, 241, 0.25);
+      --accent-secondary: #818cf8;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --error: #f87171;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --radius-xs: 6px;
+      --shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+      --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* --- Top Bar --- */
+    .topbar {
+      background: linear-gradient(180deg, rgba(99, 102, 241, 0.08) 0%, transparent 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+      background-color: rgba(10, 10, 15, 0.85);
+    }
+
+    .topbar-brand {
+      display: flex; align-items: center; gap: 0.6rem;
+      font-size: 1rem; font-weight: 700; letter-spacing: -0.02em;
+      color: var(--text-primary); margin-right: auto;
+    }
+    .topbar-brand svg { width: 18px; height: 18px; color: var(--accent-secondary); }
+    .topbar-badge {
+      font-size: 0.65rem; font-weight: 500;
+      padding: 0.2rem 0.55rem;
+      background: rgba(99, 102, 241, 0.12);
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      border-radius: 100px;
+      color: var(--accent-secondary);
+    }
+    .topbar-links {
+      display: flex; align-items: center; gap: 0.75rem; margin-left: 0.5rem;
+    }
+    .topbar-links a {
+      color: var(--text-secondary); transition: color var(--transition);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .topbar-links a:hover { color: var(--text-primary); }
+    .topbar-links svg { width: 18px; height: 18px; }
+
+    .status-indicator {
+      display: flex; align-items: center; gap: 0.5rem;
+      font-size: 0.75rem; color: var(--text-secondary);
+    }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
+    .status-dot.ready { background: var(--success); box-shadow: 0 0 8px rgba(52, 211, 153, 0.4); }
+    .status-dot.loading { background: var(--warning); animation: pulse 1.2s ease-in-out infinite; }
+    .status-dot.error { background: var(--error); }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* Upload row */
+    .upload-row { display: flex; align-items: center; gap: 0.75rem; }
+    .btn-upload {
+      display: flex; align-items: center; gap: 0.4rem;
+      padding: 0.5rem 1rem; border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-card); color: var(--text-primary);
+      font-family: inherit; font-size: 0.8rem; font-weight: 500;
+      cursor: pointer; transition: all var(--transition);
+    }
+    .btn-upload:hover { border-color: var(--accent); background: var(--bg-card-hover); }
+    .btn-upload svg { width: 15px; height: 15px; }
+    .btn-process {
+      display: flex; align-items: center; gap: 0.4rem;
+      padding: 0.5rem 1.2rem; border: none; border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, var(--accent) 0%, #4f46e5 100%);
+      color: white; font-family: inherit; font-size: 0.8rem; font-weight: 600;
+      cursor: pointer; transition: all var(--transition);
+    }
+    .btn-process:hover { transform: translateY(-1px); box-shadow: 0 4px 20px var(--accent-glow); }
+    .btn-process:active { transform: translateY(0); }
+    .btn-process:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    .file-name {
+      font-size: 0.75rem; color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+      max-width: 200px; overflow: hidden;
+      text-overflow: ellipsis; white-space: nowrap;
+    }
+    #file-input { display: none; }
+
+    /* --- Main Layout --- */
+    .app {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      height: calc(100vh - 57px);
+    }
+    @media (max-width: 800px) {
+      .app { grid-template-columns: 1fr; height: auto; }
+      .sidebar { max-height: 40vh; }
+    }
+
+    /* --- Sidebar --- */
+    .sidebar {
+      border-right: 1px solid var(--border);
+      background: var(--bg-secondary);
+      overflow-y: auto; padding: 1rem;
+      display: flex; flex-direction: column; gap: 1.2rem;
+    }
+    .sidebar::-webkit-scrollbar { width: 4px; }
+    .sidebar::-webkit-scrollbar-track { background: transparent; }
+    .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .section-title {
+      font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--text-muted);
+      margin-bottom: 0.5rem; padding: 0 0.25rem;
+    }
+
+    /* Mode Tabs */
+    .mode-tabs {
+      display: flex; gap: 0.25rem;
+      background: var(--bg-primary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0.2rem;
+    }
+    .mode-tab {
+      flex: 1; padding: 0.5rem 0.4rem; border: none;
+      background: transparent; color: var(--text-muted);
+      font-family: inherit; font-size: 0.65rem; font-weight: 600;
+      cursor: pointer; border-radius: var(--radius-xs);
+      transition: all var(--transition); text-align: center;
+      line-height: 1.3;
+    }
+    .mode-tab:hover { color: var(--text-primary); }
+    .mode-tab.active {
+      background: var(--accent);
+      color: white; box-shadow: 0 2px 8px var(--accent-glow);
+    }
+
+    /* Checkbox */
+    .checkbox-label {
+      display: flex; align-items: center; font-size: 0.7rem;
+      color: var(--text-secondary); margin-bottom: 0.5rem; margin-left: 0.2rem; cursor: pointer;
+    }
+    .input-checkbox { margin-right: 0.4rem; }
+
+    /* Sample images */
+    .sample-images {
+      display: flex; gap: 0.4rem; flex-wrap: wrap;
+    }
+    .sample-btn {
+      padding: 0.35rem 0.6rem; border: 1px solid var(--border);
+      border-radius: var(--radius-xs); background: var(--bg-card);
+      color: var(--text-secondary); font-family: inherit;
+      font-size: 0.65rem; font-weight: 500;
+      cursor: pointer; transition: all var(--transition);
+    }
+    .sample-btn:hover { border-color: var(--accent); color: var(--text-primary); }
+    .sample-btn.active { border-color: var(--accent); color: var(--accent-secondary); background: rgba(99, 102, 241, 0.1); }
+
+    .info-box {
+      background: rgba(99, 102, 241, 0.08);
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      border-radius: var(--radius-sm);
+      padding: 0.6rem 0.75rem;
+      font-size: 0.7rem; color: var(--text-secondary);
+    }
+    .info-box code {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent-secondary); background: rgba(0,0,0,0.2);
+      padding: 0.1rem 0.3rem; border-radius: 4px;
+    }
+
+    /* --- Content Area --- */
+    .content {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      overflow: hidden;
+    }
+    @media (max-width: 1024px) {
+      .content { grid-template-columns: 1fr; grid-template-rows: 50vh 50vh; overflow-y: auto; }
+    }
+
+    /* Canvas area */
+    .canvas-area { display: flex; background: var(--border); min-height: 0; }
+    .canvas-split {
+      flex: 1; display: grid; grid-template-columns: 1fr 1fr;
+      gap: 1px; background: var(--border);
+    }
+    .canvas-panel {
+      position: relative; background: var(--bg-primary);
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; min-height: 250px;
+    }
+    .canvas-container {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .canvas-panel canvas {
+      max-width: 100%; max-height: 100%; object-fit: contain;
+    }
+    .canvas-label {
+      position: absolute; top: 0.6rem; left: 0.6rem;
+      padding: 0.2rem 0.6rem; background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px); border-radius: 100px;
+      font-size: 0.65rem; font-weight: 500; color: var(--text-secondary); z-index: 2;
+    }
+    .placeholder {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 0.5rem; text-align: center; color: var(--text-muted);
+      position: absolute; z-index: 10;
+    }
+    .placeholder svg { width: 36px; height: 36px; opacity: 0.25; }
+    .placeholder p { font-size: 0.78rem; }
+    .timing-badge {
+      position: absolute; bottom: 0.6rem; right: 0.6rem;
+      padding: 0.2rem 0.6rem; background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px); border-radius: 100px;
+      font-size: 0.65rem; font-family: 'JetBrains Mono', monospace;
+      color: var(--success); z-index: 2; display: none;
+    }
+
+    /* Results Panel */
+    .results-details {
+      border-left: 1px solid var(--border);
+      background: var(--bg-secondary);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .results-tabs {
+      display: flex; border-bottom: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+    .tab-btn {
+      flex: 1; padding: 0.75rem; border: none; background: transparent;
+      color: var(--text-muted); font-size: 0.75rem; font-weight: 600;
+      cursor: pointer; border-bottom: 2px solid transparent; transition: all var(--transition);
+    }
+    .tab-btn:hover { color: var(--text-primary); background: rgba(255,255,255,0.02); }
+    .tab-btn.active { color: var(--accent-secondary); border-bottom-color: var(--accent); }
+    .tab-content { display: none; flex: 1; overflow-y: auto; padding: 1rem; }
+    .tab-content.active { display: block; }
+
+    .result-item {
+      display: flex; flex-direction: column; gap: 0.25rem;
+      padding: 0.5rem; background: var(--bg-card);
+      border: 1px solid var(--border); border-radius: var(--radius-xs);
+      margin-bottom: 0.35rem;
+    }
+    .result-label { font-size: 0.68rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .result-value { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); }
+    .result-value.success { color: var(--success); }
+
+    .json-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;
+    }
+    .btn-copy {
+      display: flex; align-items: center; gap: 0.35rem;
+      padding: 0.3rem 0.7rem; border: 1px solid var(--border);
+      border-radius: var(--radius-xs); background: var(--bg-card);
+      color: var(--text-secondary); font-family: inherit;
+      font-size: 0.7rem; font-weight: 500; cursor: pointer;
+      transition: all var(--transition);
+    }
+    .btn-copy:hover { border-color: var(--accent); color: var(--text-primary); }
+    .btn-copy.copied { border-color: var(--success); color: var(--success); }
+    .btn-copy svg { width: 13px; height: 13px; }
+    #json-result {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: #a6accd;
+      background: transparent; margin: 0; white-space: pre-wrap; word-wrap: break-word;
+    }
+
+    /* Dropzone overlay */
+    .dropzone-overlay {
+      position: fixed; inset: 0; z-index: 999;
+      background: rgba(99, 102, 241, 0.08);
+      border: 3px dashed var(--accent);
+      display: none; align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    .dropzone-overlay.visible { display: flex; }
+    .dropzone-overlay-text {
+      padding: 1rem 2rem; background: var(--bg-card);
+      border-radius: var(--radius); font-size: 1rem;
+      font-weight: 600; color: var(--accent-secondary);
+      box-shadow: var(--shadow);
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.3s ease-out forwards; }
+  </style>
+</head>
+<body>
+
+  <div class="dropzone-overlay" id="drop-overlay">
+    <div class="dropzone-overlay-text">Drop image to process</div>
+  </div>
+
+  <!-- Top Bar -->
+  <nav class="topbar">
+    <div class="topbar-brand">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      ppu-doc-correction
+      <span class="topbar-badge">Web</span>
+      <div class="topbar-links">
+        <a href="https://github.com/PT-Perkasa-Pilar-Utama/ppu-doc-correction" target="_blank" rel="noopener noreferrer" title="GitHub">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
+        </a>
+        <a href="https://www.npmjs.com/package/ppu-doc-correction" target="_blank" rel="noopener noreferrer" title="npm">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M0 7.334v8h6.666v1.332H12v-1.332h12v-8H0zm6.666 6.664H3.334v-4h3.332v4zm4 1.336H8V8.668h2.666v6.666zm10.666-1.336H14.666v-4h2.666v4h1.334v-4h2.666v4z"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <div class="upload-row">
+      <button class="btn-upload" id="btn-upload">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Upload Image
+      </button>
+      <span class="file-name" id="file-name"></span>
+      <input type="file" id="file-input" accept="image/*" />
+      <button class="btn-process" id="btn-process" disabled>Process</button>
+    </div>
+
+    <div class="status-indicator">
+      <div class="status-dot loading" id="status-dot"></div>
+      <span id="status-text">Loading Models...</span>
+    </div>
+  </nav>
+
+  <!-- App Layout -->
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div>
+        <div class="section-title">Correction Mode</div>
+        <div class="mode-tabs" id="mode-tabs">
+          <button class="mode-tab active" data-mode="doc-orient">Doc Orientation</button>
+          <button class="mode-tab" data-mode="text-unwarp">Text Unwarp</button>
+          <button class="mode-tab" data-mode="text-orient">Text Orientation</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">Sample Images</div>
+        <div class="sample-images" id="sample-images">
+          <!-- Populated dynamically based on mode -->
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">Options</div>
+        <label class="checkbox-label"><input type="checkbox" id="cfg-verbose" class="input-checkbox" /> Verbose Logging (Console)</label>
+      </div>
+
+      <div class="info-box" id="info-box">
+        Select a correction mode above. Each mode uses a specialized ONNX model to correct different types of document image issues.
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="content">
+      <!-- Canvas Area -->
+      <div class="canvas-area">
+        <div class="canvas-split">
+          <div class="canvas-panel" id="input-panel">
+            <div class="canvas-label">Input</div>
+            <div class="placeholder" id="input-placeholder">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <p>Upload an image to begin</p>
+            </div>
+            <div class="canvas-container" id="input-container" style="display:none;">
+              <canvas id="input-canvas"></canvas>
+            </div>
+          </div>
+          <div class="canvas-panel" id="output-panel">
+            <div class="canvas-label">Output</div>
+            <div class="placeholder" id="output-placeholder">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <p>Corrected image appears here</p>
+            </div>
+            <div class="canvas-container" id="output-container" style="display:none;">
+              <canvas id="output-canvas"></canvas>
+            </div>
+            <div class="timing-badge" id="timing-badge"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Results Panel -->
+      <div class="results-details">
+        <div class="results-tabs">
+          <button class="tab-btn active" data-tab="details">Details</button>
+          <button class="tab-btn" data-tab="json">JSON</button>
+        </div>
+
+        <div class="tab-content active" id="tab-details">
+          <div id="results-container"></div>
+        </div>
+
+        <div class="tab-content" id="tab-json">
+          <div class="json-header">
+            <div class="section-title" style="margin:0;">JSON Output</div>
+            <button class="btn-copy" id="btn-copy-json" style="padding: 0.2rem 0.5rem;">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span id="copy-json-label" style="font-size:0.65rem;">Copy</span>
+            </button>
+          </div>
+          <pre id="json-result">// Inference output will appear here</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "onnxruntime-web": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.2/dist/ort.all.bundle.min.mjs",
+        "ppu-ocv/web": "https://cdn.jsdelivr.net/npm/ppu-ocv@2/index.web.js"
+      }
+    }
+  </script>
+  <script type="module">
+    let services;
+    try {
+      services = await import('./lib/web/index.js');
+    } catch (e) {
+      console.warn("Local build failed to load:", e);
+      console.log("Falling back to CDN...");
+      services = await import('https://cdn.jsdelivr.net/npm/ppu-doc-correction@1/web/index.js');
+    }
+
+    const { DocOrientService, TextUnwarpService, TextOrientService } = services;
+
+    // DOM refs
+    const btnUpload       = document.getElementById('btn-upload');
+    const fileInput       = document.getElementById('file-input');
+    const fileNameEl      = document.getElementById('file-name');
+    const btnProcess      = document.getElementById('btn-process');
+    const statusDot       = document.getElementById('status-dot');
+    const statusText      = document.getElementById('status-text');
+    const inputCanvas     = document.getElementById('input-canvas');
+    const outputCanvas    = document.getElementById('output-canvas');
+    const inputContainer  = document.getElementById('input-container');
+    const outputContainer = document.getElementById('output-container');
+    const inputPlaceholder  = document.getElementById('input-placeholder');
+    const outputPlaceholder = document.getElementById('output-placeholder');
+    const timingBadge     = document.getElementById('timing-badge');
+    const dropOverlay     = document.getElementById('drop-overlay');
+    const resultsContainer = document.getElementById('results-container');
+    const jsonResult      = document.getElementById('json-result');
+    const cfgVerbose      = document.getElementById('cfg-verbose');
+    const btnCopyJson     = document.getElementById('btn-copy-json');
+    const copyJsonLabel   = document.getElementById('copy-json-label');
+    const sampleImagesEl  = document.getElementById('sample-images');
+    const infoBox         = document.getElementById('info-box');
+
+    let currentMode = 'doc-orient';
+    let loadedImage = null;
+
+    // Lazily created services -- one per mode
+    const serviceCache = {};
+
+    function getServiceForMode(mode) {
+      if (serviceCache[mode]) return serviceCache[mode];
+
+      const opts = {};
+      if (cfgVerbose.checked) opts.debugging = { verbose: true };
+
+      switch (mode) {
+        case 'doc-orient':
+          serviceCache[mode] = new DocOrientService(opts);
+          break;
+        case 'text-unwarp':
+          serviceCache[mode] = new TextUnwarpService(opts);
+          break;
+        case 'text-orient':
+          serviceCache[mode] = new TextOrientService(opts);
+          break;
+      }
+      return serviceCache[mode];
+    }
+
+    // Sample images config per mode
+    const SAMPLE_IMAGES = {
+      'doc-orient': [
+        { name: 'Rotated Doc', path: './assets/rotated-doc-1.png' }
+      ],
+      'text-unwarp': [
+        { name: 'Warped Doc 1', path: './assets/unwarp-1.jpg' },
+        { name: 'Warped Doc 2', path: './assets/unwarp-2.jpg' }
+      ],
+      'text-orient': [
+        { name: 'Rotated Text', path: './assets/rotated-text-1.png' }
+      ]
+    };
+
+    const MODE_INFO = {
+      'doc-orient': 'Classifies document orientation (0, 90, 180, 270 degrees) using <code>PP-LCNet_x1_0_doc_ori</code> and rotates to correct.',
+      'text-unwarp': 'Removes geometric distortion from document photos using the <code>UVDoc</code> model.',
+      'text-orient': 'Classifies text line orientation (0 or 180 degrees) using <code>PP-LCNet_x0_25_textline_ori</code> and flips if upside-down.'
+    };
+
+    setStatus('ready', 'Ready');
+    updateSampleImages();
+
+    // -- Mode Tabs --
+    document.querySelectorAll('.mode-tab').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        document.querySelectorAll('.mode-tab').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        currentMode = e.target.getAttribute('data-mode');
+        updateSampleImages();
+        infoBox.innerHTML = MODE_INFO[currentMode];
+        clearOutput();
+      });
+    });
+
+    function updateSampleImages() {
+      const samples = SAMPLE_IMAGES[currentMode] || [];
+      sampleImagesEl.innerHTML = '';
+      samples.forEach(sample => {
+        const btn = document.createElement('button');
+        btn.className = 'sample-btn';
+        btn.textContent = sample.name;
+        btn.addEventListener('click', () => loadSampleImage(sample.path, sample.name));
+        sampleImagesEl.appendChild(btn);
+      });
+    }
+
+    async function loadSampleImage(path, name) {
+      setStatus('loading', 'Loading sample...');
+      fileNameEl.textContent = name;
+
+      try {
+        const response = await fetch(path);
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          loadedImage = img;
+          showInputImage(img);
+          clearOutput();
+          URL.revokeObjectURL(url);
+          btnProcess.disabled = false;
+          setStatus('ready', `${img.width}x${img.height}`);
+        };
+        img.src = url;
+      } catch (err) {
+        setStatus('error', 'Failed to load sample');
+        console.error(err);
+      }
+    }
+
+    // -- Results Tabs --
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        const target = e.target.getAttribute('data-tab');
+        e.target.classList.add('active');
+        document.getElementById(`tab-${target}`).classList.add('active');
+      });
+    });
+
+    function setStatus(state, text) {
+      statusDot.className = 'status-dot ' + state;
+      statusText.textContent = text;
+    }
+
+    function showInputImage(img) {
+      inputCanvas.width = img.width;
+      inputCanvas.height = img.height;
+      const ctx = inputCanvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      inputContainer.style.display = 'flex';
+      inputPlaceholder.style.display = 'none';
+    }
+
+    function clearOutput() {
+      outputContainer.style.display = 'none';
+      outputPlaceholder.style.display = 'flex';
+      timingBadge.style.display = 'none';
+      resultsContainer.innerHTML = '';
+      jsonResult.textContent = '// Process an image to see results';
+    }
+
+    // -- Copy JSON --
+    btnCopyJson.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(jsonResult.textContent);
+        copyJsonLabel.textContent = 'Copied!';
+        btnCopyJson.classList.add('copied');
+        setTimeout(() => { copyJsonLabel.textContent = 'Copy'; btnCopyJson.classList.remove('copied'); }, 1500);
+      } catch {
+        console.error('Copy failed');
+      }
+    });
+
+    // -- Upload --
+    btnUpload.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) handleFile(e.target.files[0]);
+    });
+
+    // -- Drag & Drop --
+    let dragCounter = 0;
+    document.addEventListener('dragenter', (e) => { e.preventDefault(); dragCounter++; dropOverlay.classList.add('visible'); });
+    document.addEventListener('dragleave', (e) => { e.preventDefault(); dragCounter--; if (dragCounter <= 0) { dragCounter = 0; dropOverlay.classList.remove('visible'); } });
+    document.addEventListener('dragover', (e) => e.preventDefault());
+    document.addEventListener('drop', (e) => {
+      e.preventDefault(); dragCounter = 0;
+      dropOverlay.classList.remove('visible');
+      if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+    });
+
+    async function handleFile(file) {
+      if (!file.type.startsWith('image/')) { setStatus('error', 'Invalid file'); return; }
+      setStatus('loading', 'Loading Image...');
+      fileNameEl.textContent = file.name;
+
+      const arrayBuffer = await file.arrayBuffer();
+      const blob = new Blob([arrayBuffer], { type: file.type });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        loadedImage = img;
+        showInputImage(img);
+        clearOutput();
+        URL.revokeObjectURL(url);
+        btnProcess.disabled = false;
+        setStatus('ready', `${img.width}x${img.height}`);
+      };
+      img.src = url;
+    }
+
+    // -- Process --
+    btnProcess.addEventListener('click', async () => {
+      if (!loadedImage) return;
+
+      btnProcess.disabled = true;
+      setStatus('loading', 'Processing...');
+      clearOutput();
+
+      await new Promise(r => requestAnimationFrame(r));
+
+      try {
+        const service = getServiceForMode(currentMode);
+        const t0 = performance.now();
+        const result = await service.run(inputCanvas);
+        const elapsed = (performance.now() - t0).toFixed(1);
+
+        // Display JSON
+        const displayResult = {};
+        if (currentMode === 'doc-orient') {
+          displayResult.orientation = result.orientation;
+          displayResult.scores = result.scores.map(s => parseFloat(s.toFixed(6)));
+        } else if (currentMode === 'text-orient') {
+          displayResult.orientation = result.orientation;
+          displayResult.scores = result.scores.map(s => parseFloat(s.toFixed(6)));
+        } else if (currentMode === 'text-unwarp') {
+          displayResult.correctedImageSize = result.correctedImage.byteLength;
+        }
+        jsonResult.textContent = JSON.stringify(displayResult, null, 2);
+
+        // Render corrected output
+        const correctedBlob = new Blob([result.correctedImage], { type: 'image/png' });
+        const correctedUrl = URL.createObjectURL(correctedBlob);
+        const correctedImg = new Image();
+        correctedImg.onload = () => {
+          outputCanvas.width = correctedImg.width;
+          outputCanvas.height = correctedImg.height;
+          const ctx = outputCanvas.getContext('2d');
+          ctx.drawImage(correctedImg, 0, 0);
+          outputContainer.style.display = 'flex';
+          outputPlaceholder.style.display = 'none';
+          URL.revokeObjectURL(correctedUrl);
+        };
+        correctedImg.src = correctedUrl;
+
+        // Render details
+        resultsContainer.innerHTML = '';
+
+        if (currentMode === 'doc-orient') {
+          addResultItem('Detected Orientation', `${result.orientation} degrees`);
+          result.scores.forEach((s, i) => {
+            addResultItem(`Score (${[0, 90, 180, 270][i]} deg)`, s.toFixed(6));
+          });
+        }
+        if (currentMode === 'text-orient') {
+          addResultItem('Detected Orientation', `${result.orientation} degrees`);
+          result.scores.forEach((s, i) => {
+            addResultItem(`Score (${[0, 180][i]} deg)`, s.toFixed(6));
+          });
+        }
+        if (currentMode === 'text-unwarp') {
+          addResultItem('Corrected Image Size', `${result.correctedImage.byteLength} bytes`);
+        }
+        addResultItem('Processing Time', `${elapsed} ms`, true);
+
+        timingBadge.textContent = `${elapsed} ms`;
+        timingBadge.style.display = 'block';
+        setStatus('ready', `Done in ${elapsed}ms`);
+      } catch (err) {
+        console.error(err);
+        setStatus('error', err.message);
+      } finally {
+        btnProcess.disabled = false;
+      }
+    });
+
+    function addResultItem(label, value, isSuccess) {
+      const div = document.createElement('div');
+      div.className = 'result-item fade-in';
+      div.innerHTML = `
+        <span class="result-label">${label}</span>
+        <span class="result-value ${isSuccess ? 'success' : ''}">${value}</span>
+      `;
+      resultsContainer.appendChild(div);
+    }
+  </script>
+
+</body>
+</html>
