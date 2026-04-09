@@ -171,6 +171,36 @@ Each service accepts its own options object:
 bun task bench index
 ```
 
+```bash
+> bun task bench
+$ bun scripts/task.ts bench
+Running benchmark: doc-orient.bench.ts
+clk: ~2.96 GHz
+cpu: Apple M1
+runtime: bun 1.3.7 (arm64-darwin)
+
+benchmark                   avg (min … max) p75 / p99    (min … top 1%)
+------------------------------------------- -------------------------------
+DocOrientService.run()       137.59 ms/iter 138.61 ms █        █           
+                    (135.59 ms … 139.92 ms) 139.59 ms █▅   ▅  ▅█   ▅ ▅ ▅  ▅
+                    (  0.00  b …  31.02 mb)  16.63 mb ██▁▁▁█▁▁██▁▁▁█▁█▁█▁▁█
+Running benchmark: text-orient.bench.ts
+clk: ~3.03 GHz
+cpu: Apple M1
+runtime: bun 1.3.7 (arm64-darwin)
+
+benchmark                   avg (min … max) p75 / p99    (min … top 1%)
+------------------------------------------- -------------------------------
+TextOrientService.run()       11.54 ms/iter  11.59 ms        ▅ █▅          
+                      (11.31 ms … 11.99 ms)  11.90 ms  ▃█▃██▃████          
+                    (  0.00  b …   3.38 mb)   1.41 mb ▄██████████▁▁▄█▄▁▄█▁▄
+Running benchmark: text-unwarp.bench.ts
+TextUnwarpService.run()
+
+  3448.26 ms (includes model load)
+  output: 9570021 bytes
+```
+
 ## Contributing
 
 1. **Fork** the repository
