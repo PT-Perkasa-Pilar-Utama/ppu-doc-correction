@@ -183,17 +183,29 @@
 
     /* Sample images */
     .sample-images {
-      display: flex; gap: 0.4rem; flex-wrap: wrap;
+      display: flex; gap: 0.5rem; flex-wrap: wrap;
     }
-    .sample-btn {
-      padding: 0.35rem 0.6rem; border: 1px solid var(--border);
-      border-radius: var(--radius-xs); background: var(--bg-card);
-      color: var(--text-secondary); font-family: inherit;
-      font-size: 0.65rem; font-weight: 500;
+    .sample-thumb {
+      position: relative; width: 80px; border: 2px solid var(--border);
+      border-radius: var(--radius-xs); overflow: hidden;
       cursor: pointer; transition: all var(--transition);
+      background: var(--bg-card); flex-shrink: 0;
     }
-    .sample-btn:hover { border-color: var(--accent); color: var(--text-primary); }
-    .sample-btn.active { border-color: var(--accent); color: var(--accent-secondary); background: rgba(99, 102, 241, 0.1); }
+    .sample-thumb img {
+      width: 100%; height: 64px; object-fit: cover;
+      display: block; transition: opacity var(--transition);
+    }
+    .sample-thumb-label {
+      display: block; padding: 0.25rem 0.3rem;
+      font-size: 0.6rem; font-weight: 500; color: var(--text-secondary);
+      text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .sample-thumb:hover { border-color: var(--accent); }
+    .sample-thumb:hover img { opacity: 0.85; }
+    .sample-thumb.active { border-color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); }
+    .sample-thumb.disabled {
+      opacity: 0.4; pointer-events: none; cursor: not-allowed;
+    }
 
     .info-box {
       background: rgba(99, 102, 241, 0.08);
@@ -464,7 +476,7 @@
     } catch (e) {
       console.warn("Local build failed to load:", e);
       console.log("Falling back to CDN...");
-      services = await import('https://cdn.jsdelivr.net/npm/ppu-doc-correction@1/web/index.js');
+      services = await import('https://cdn.jsdelivr.net/npm/ppu-doc-correction/web/index.js');
     }
 
     const { DocOrientService, TextUnwarpService, TextOrientService } = services;
@@ -494,11 +506,12 @@
 
     let currentMode = 'doc-orient';
     let loadedImage = null;
+    let modelReady = false;
 
-    // Lazily created services -- one per mode
+    // Service instances per mode
     const serviceCache = {};
 
-    function getServiceForMode(mode) {
+    function createServiceForMode(mode) {
       if (serviceCache[mode]) return serviceCache[mode];
 
       const opts = {};
@@ -516,6 +529,42 @@
           break;
       }
       return serviceCache[mode];
+    }
+
+    // Preload model for a mode by running a tiny 1x1 canvas through it
+    async function preloadModel(mode) {
+      modelReady = false;
+      setSampleImagesDisabled(true);
+      setStatus('loading', 'Loading model...');
+
+      try {
+        const service = createServiceForMode(mode);
+        if (service.isInitialized()) {
+          modelReady = true;
+          setSampleImagesDisabled(false);
+          setStatus('ready', 'Ready');
+          return;
+        }
+        // Warm up with a tiny canvas
+        const warmup = document.createElement('canvas');
+        warmup.width = 4; warmup.height = 4;
+        warmup.getContext('2d').fillRect(0, 0, 4, 4);
+        await service.run(warmup);
+        modelReady = true;
+        setSampleImagesDisabled(false);
+        setStatus('ready', 'Ready');
+        console.log(`[Demo] ${mode} model loaded`);
+      } catch (err) {
+        console.error('Model preload failed:', err);
+        setStatus('error', 'Model load failed');
+      }
+    }
+
+    function setSampleImagesDisabled(disabled) {
+      sampleImagesEl.querySelectorAll('.sample-thumb').forEach(el => {
+        if (disabled) el.classList.add('disabled');
+        else el.classList.remove('disabled');
+      });
     }
 
     // Sample images config per mode
@@ -538,8 +587,8 @@
       'text-orient': 'Classifies text line orientation (0 or 180 degrees) using <code>PP-LCNet_x0_25_textline_ori</code> and flips if upside-down.'
     };
 
-    setStatus('ready', 'Ready');
     updateSampleImages();
+    preloadModel(currentMode);
 
     // -- Mode Tabs --
     document.querySelectorAll('.mode-tab').forEach(btn => {
@@ -550,6 +599,7 @@
         updateSampleImages();
         infoBox.innerHTML = MODE_INFO[currentMode];
         clearOutput();
+        preloadModel(currentMode);
       });
     });
 
@@ -557,11 +607,25 @@
       const samples = SAMPLE_IMAGES[currentMode] || [];
       sampleImagesEl.innerHTML = '';
       samples.forEach(sample => {
-        const btn = document.createElement('button');
-        btn.className = 'sample-btn';
-        btn.textContent = sample.name;
-        btn.addEventListener('click', () => loadSampleImage(sample.path, sample.name));
-        sampleImagesEl.appendChild(btn);
+        const thumb = document.createElement('div');
+        thumb.className = 'sample-thumb' + (modelReady ? '' : ' disabled');
+
+        const img = document.createElement('img');
+        img.src = sample.path;
+        img.alt = sample.name;
+        img.loading = 'lazy';
+
+        const label = document.createElement('span');
+        label.className = 'sample-thumb-label';
+        label.textContent = sample.name;
+
+        thumb.appendChild(img);
+        thumb.appendChild(label);
+        thumb.addEventListener('click', () => {
+          if (!modelReady) return;
+          loadSampleImage(sample.path, sample.name);
+        });
+        sampleImagesEl.appendChild(thumb);
       });
     }
 
@@ -673,7 +737,7 @@
 
     // -- Process --
     btnProcess.addEventListener('click', async () => {
-      if (!loadedImage) return;
+      if (!loadedImage || !modelReady) return;
 
       btnProcess.disabled = true;
       setStatus('loading', 'Processing...');
@@ -682,7 +746,7 @@
       await new Promise(r => requestAnimationFrame(r));
 
       try {
-        const service = getServiceForMode(currentMode);
+        const service = createServiceForMode(currentMode);
         const t0 = performance.now();
         const result = await service.run(inputCanvas);
         const elapsed = (performance.now() - t0).toFixed(1);
