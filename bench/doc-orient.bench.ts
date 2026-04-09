@@ -8,7 +8,7 @@ const service = new DocOrientService({
 });
 
 const imageBuffer = await Bun.file(
-  import.meta.dir + "/../assets/rotated-doc-1.png",
+  import.meta.dir + "/../assets/rotated-doc-1.jpg",
 ).arrayBuffer();
 
 await service.run(imageBuffer);

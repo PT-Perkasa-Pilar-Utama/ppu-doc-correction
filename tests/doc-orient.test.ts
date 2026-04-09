@@ -5,7 +5,7 @@ const MODELS_DIR = import.meta.dir + "/../../ppu-paddle-ocr-models/correction";
 const MODEL_PATH = `${MODELS_DIR}/PP-LCNet_x1_0_doc_ori.onnx`;
 
 const imageBuffer = await Bun.file(
-  import.meta.dir + "/../assets/rotated-doc-1.png",
+  import.meta.dir + "/../assets/rotated-doc-1.jpg",
 ).arrayBuffer();
 
 describe("DocOrientService", () => {

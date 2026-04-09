@@ -1,6 +1,6 @@
 {
   "name": "ppu-doc-correction",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Lightweight, type-safe document image correction for Node.js, Bun, and browsers. Provides orientation classification, text unwarping (UVDoc), and text line orientation correction.",
   "keywords": [
     "bun-compatible",

@@ -6,6 +6,8 @@ A lightweight, type-safe document image correction library for Node.js, Bun, and
 2. **`TextUnwarpService`** — geometric document unwarping (UVDoc model)
 3. **`TextOrientService`** — text line orientation classification (0/180 degrees)
 
+![ppu-doc-correction demo](https://raw.githubusercontent.com/PT-Perkasa-Pilar-Utama/ppu-doc-correction/refs/heads/main/assets/ppu-doc-correction-demo.png)
+
 Each service is fully self-contained: it handles model downloading, caching, ONNX session management, and cleanup independently. Models are lazily loaded on first use -- only the model you need is downloaded.
 
 ## Installation

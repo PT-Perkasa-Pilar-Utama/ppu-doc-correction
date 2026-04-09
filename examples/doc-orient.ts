@@ -9,7 +9,7 @@ const service = new DocOrientService({
 });
 
 const IMAGES =  [
-  "/../assets/rotated-doc-1.png",
+  "/../assets/rotated-doc-1.jpg",
   "/../assets/rotated-doc-2.jpg"
 ]
 
